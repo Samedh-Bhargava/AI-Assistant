@@ -1,0 +1,265 @@
+AI ASSISTANT TEST REPORT
+======================================================================
+
+PASS | system_status
+CPU 39.5 percent. RAM 50.7 percent. Battery 95%.
+
+PASS | battery_status
+Battery is at 95% and is charging.
+
+PASS | internet_status
+Internet connection is active.
+
+PASS | get_time
+Current time is 07:52 PM
+
+PASS | get_date
+Today is Monday, June 01, 2026
+
+PASS | set_volume_50
+Volume set to 50%
+
+PASS | increase_volume_10
+Volume increased by 10%
+
+PASS | decrease_volume_10
+Volume decreased.
+
+PASS | mute_volume
+Volume muted.
+
+PASS | unmute_volume
+Volume unmuted.
+
+PASS | set_brightness_50
+Brightness set to 50%
+
+PASS | media_play_pause
+Toggled media playback.
+
+PASS | media_next
+Skipped to next track.
+
+PASS | media_previous
+Went to previous track.
+
+PASS | calculate
+625
+
+PASS | screenshot
+Screenshot saved to screenshot.png
+
+PASS | read_screen
+9th Science_Thinkbook_2026-27 Ba) Q& Bl
+
+——STUDENTS VERSION ——
+
+DEVELOPED FOR
+CBSE SCHOOLS
+
+1/248 e x
+
+Q search
+
+
+
+PASS | get_clipboard
+# ============================================================
+# ADVANCED AI AGENT LOOP
+# ============================================================
+
+def smart_route(user_text):
+
+    text = user_text.lower().strip()
+
+    math_match = re.search(
+        r'(\d+)\s*(\+|-|\*|x|times|/)\s*(\d+)',
+        text
+    )
+
+    if math_match:
+        expr = (
+            math_match.group(1)
+            + math_match.group(2).replace("x", "*").replace("times", "*")
+            + math_match.group(3)
+        )
+
+        return f"TOOL: calculate: {expr}"
+
+    # continue with website checks
+    # camera checks
+    # volume checks
+    # open/close checks
+
+
+    # =========================================
+    # WEBSITE DETECTION
+    # =========================================
+
+    known_sites = [
+
+        "youtube",
+        "google",
+        "github",
+        "chatgpt",
+        "instagram",
+        "facebook",
+        "twitter",
+        "x",
+        "netflix",
+        "spotify",
+        "roblox",
+        "gmail",
+        "amazon",
+        "wikipedia"
+    ]
+
+    for site in known_sites:
+
+        if text == site or text.startswith(site + " "):
+
+            return f"TOOL: open_website: {site}.com"
+
+    # =========================================
+    # CAMERA / VISION DETECTION
+    # =========================================
+
+    camera_phrases = [
+        "look",
+        "see",
+        "camera",
+        "watch",
+        "analyze",
+        "describe"
+    ]
+
+    for word in camera_phrases:
+
+        if word in text:
+            return "TOOL: analyze_camera"
+
+    # =========================================
+    # VOLUME
+    # =========================================
+
+    if "mute" in text:
+        return "TOOL: mute_volume"
+
+    if "unmute" in text:
+        return "TOOL: unmute_volume"
+
+    if "increase volume" in text:
+        return "TOOL: increase_volume: 10"
+
+    if "decrease volume" in text:
+        return "TOOL: decrease_volume: 10"
+
+    # =========================================
+    # OPEN APPS
+    # =========================================
+
+    open_words = ["open", "launch", "start"]
+
+    for word in open_words:
+
+        if text.startswith(word + " "):
+
+            app = text.replace(word, "", 1).strip()
+
+            return f"TOOL: open_application: {app}"
+
+    # =========================================
+    # CLOSE APPS
+    # =========================================
+
+    if text.startswith("close "):
+
+        app = text.replace("close ", "").strip()
+
+        return f"TOOL: close_application: {app}"
+
+    return None
+
+PASS | save_note
+Note saved.
+
+PASS | open_website_google
+Opened https://google.com
+
+PASS | search_google
+Searching Google for python automation
+
+PASS | search_youtube
+Searching YouTube for python tutorial
+
+PASS | search_files
+C:\$GetCurrent\media\boot\memtest.exe
+C:\$GetCurrent\media\efi\microsoft\boot\memtest.efi
+C:\$GetCurrent\media\sources\appraisersdblatestoshash.txt
+C:\$GetCurrent\media\sources\migtestplugin.dll
+C:\Files\Personal folders\Folders\Syllabus\periodic test syllabus.pdf
+C:\Files\Personal folders\Piano\Samedh Bhargava_Piano Grade 1_11102022_Mass Enrolment Spreadsheet Music_latest.xlsx
+C:\Program Files\BellSoft\LibericaJDK-8-Full\demo\applets\ArcTest\ArcTest.class
+C:\Program Files\BellSoft\LibericaJDK-8-Full\demo\applets\ArcTest\ArcTest.java
+C:\Program Files\BellSoft\LibericaJDK-8-Full\demo\applets\CardTest\CardTest.class
+C:\Program Files\BellSoft\LibericaJDK-8-Full\demo\applets\CardTest\CardTest.java
+
+PASS | open_folder
+Opened folder C:\
+
+PASS | open_notepad
+Launching notepad
+
+PASS | close_notepad
+No running application found for 'notepad'
+
+PASS | press_enter
+Pressed enter
+
+PASS | type_text
+Typed text.
+
+PASS | move_mouse
+Moved mouse to 500, 500
+
+PASS | click_mouse
+Mouse clicked.
+
+PASS | analyze_camera
+ The image shows a person taking a selfie with the camera facing them, but their face is not visible as they are holding up their glasses to obscure it from view. They appear to be indoors, possibly in an office or study room, given the presence of a desk and chair in the background. There's natural light coming from the windows which indicates it might be daytime. The person has glasses on their face and is looking directly at the camera. 
+
+PASS | remember_fact
+Remembered test_key
+
+PASS | get_fact
+test_value
+
+PASS | save_history
+History Saved
+
+PASS | build_memory_context
+KNOWN USER FACTS:
+test_key: test_value
+
+
+PASS | smart_route_open
+TOOL: open_application: chrome
+
+PASS | smart_route_close
+TOOL: close_application: chrome
+
+PASS | smart_route_volume
+TOOL: increase_volume: 10
+
+PASS | smart_route_camera
+TOOL: analyze_camera
+
+PASS | execute_tool_open
+Launching notepad
+
+PASS | execute_tool_volume
+Volume muted.
+
+PASS | execute_tool_calc
+55
+

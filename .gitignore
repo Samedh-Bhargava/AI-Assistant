@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Build files
+build/
+dist/
+*.spec
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Assistant data
+memory.json
+notes.txt
+
+# Screenshots
+screen.png
+screenshot.png
+camera_view.jpg
+
+# Windows
+Thumbs.db
+desktop.ini
