@@ -16,7 +16,7 @@ import speech_recognition as sr
 import pyautogui
 import psutil
 import pyperclip
-import pytesseract
+import easyocr
 import ollama
 import screen_brightness_control as sbc
 import cv2
@@ -55,8 +55,20 @@ is_listening = False
 MODEL = "gemma3:4b"
 shutdown_event = threading.Event()
 memory_lock = threading.RLock()
-pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 app_cache = {}
+
+# ============================================================
+# OCR INITIALIZATION
+# ============================================================
+
+_ocr_reader = None
+
+def get_ocr_reader():
+    """Get OCR reader instance (lazy initialization)."""
+    global _ocr_reader
+    if _ocr_reader is None:
+        _ocr_reader = easyocr.Reader(['en'], gpu=False)
+    return _ocr_reader
 
 NOTES_FILE = os.path.join(
     os.getcwd(),
@@ -838,7 +850,11 @@ def read_screen():
 
     img.save("screen.png")
 
-    text = pytesseract.image_to_string(Image.open("screen.png"))
+    reader = get_ocr_reader()
+    results = reader.readtext("screen.png")
+
+    # Extract text from results
+    text = '\n'.join([item[1] for item in results])
 
     if len(text.strip()) == 0:
         return "No text found on screen."
@@ -1609,20 +1625,19 @@ def click_text_on_screen(target):
 
     screenshot.save("screen.png")
 
-    data = pytesseract.image_to_data(
-        Image.open("screen.png"),
-        output_type=pytesseract.Output.DICT
-    )
+    reader = get_ocr_reader()
+    results = reader.readtext("screen.png")
 
-    for i, text in enumerate(data["text"]):
-
+    # Find matching text
+    for item in results:
+        bbox, text, confidence = item
         if target.lower() in text.lower():
-
-            x = data["left"][i]
-            y = data["top"][i]
-
-            pyautogui.click(x + 10, y + 10)
-
+            # Get center of bounding box
+            x_coords = [point[0] for point in bbox]
+            y_coords = [point[1] for point in bbox]
+            x = int((min(x_coords) + max(x_coords)) / 2)
+            y = int((min(y_coords) + max(y_coords)) / 2)
+            pyautogui.click(x, y)
             return f"Clicked {target}"
 
     return "Button not found."
