@@ -12,10 +12,10 @@ click==8.4.1
 colorama==0.4.6
 comtypes==1.4.16
 contourpy==1.3.3
-ctk==0.1
 customtkinter==5.2.2
 cycler==0.12.1
 darkdetect==0.8.0
+easyocr==1.7.1
 Flask==3.1.3
 flatbuffers==25.12.19
 fonttools==4.63.0
@@ -30,7 +30,7 @@ kiwisolver==1.5.0
 lxml==6.1.1
 MarkupSafe==3.0.3
 matplotlib==3.10.9
-mediapipe==0.10.9
+mediapipe==0.10.35
 MouseInfo==0.1.3
 numpy==2.4.6
 ollama==0.6.2
@@ -41,7 +41,6 @@ pefile==2024.8.26
 pillow==12.2.0
 protobuf==3.20.3
 psutil==7.2.2
-PyAudio==0.2.14
 PyAutoGUI==0.9.54
 pycaw==20251023
 pycparser==3.0
@@ -56,9 +55,9 @@ pypdf==6.12.1
 pyperclip==1.11.0
 pypiwin32==223
 PyRect==0.2.0
+easyocr==1.7.1
 PyScreeze==1.0.1
 pystray==0.19.5
-pytesseract==0.3.13
 python-dateutil==2.9.0.post0
 python-docx==1.2.0
 pyttsx3==2.99
