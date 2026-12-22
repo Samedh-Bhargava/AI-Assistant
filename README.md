@@ -1,601 +1,126 @@
-Version : Alpha 1.0
-
 # AI Assistant
 
-A powerful desktop AI assistant built with Python, Ollama, Computer Vision, Speech Recognition, and Desktop Automation.
+A light desktop assistant for Windows, with a switch between **NVIDIA NIM**
+(cloud models) and **Ollama** (local models).
 
-AI Assistant combines conversational AI, voice control, computer vision, local memory, application control, and operating system automation into a single desktop experience.
-
----
-
-# Features
-
-## AI Conversations
-
-* Powered by Ollama
-* Uses Gemma 3 4B for intelligent conversations
-* Maintains conversation history
-* Stores long-term memory
-* Learns user facts over time
-* Context-aware responses
+The assistant can talk, remember simple facts, and control the desktop:
+open apps, open sites, set volume and brightness, take screenshots, read
+files, and more.
 
 ---
 
-## Voice Assistant
+## What changed in this version
 
-Supports natural voice interaction.
-
-### Wake Words
-
-* Jarvis
-* Nova
-* Assistant
-* Computer
-* Friday
-
-### Voice Features
-
-* Speech Recognition
-* Wake-word activation
-* Voice commands
-* Text-to-Speech responses
-* Continuous listening mode
-
----
-
-## Memory System
-
-The assistant remembers information across sessions.
-
-Examples:
-
-* User name
-* Age
-* Favorite game
-* Personal preferences
-
-Memory is automatically stored and loaded using:
+The app is now four small modules instead of one 3,000-line file:
 
 ```text
-memory.json
+assistant.py   window, chat flow, provider switch
+llm.py         NVIDIA NIM and Ollama chat client (streaming)
+tools.py       desktop actions, loaded only when used
+memory.py      facts and short chat history
+config.py      settings and data paths
 ```
 
-### Stability Features
+Resource use is much lower:
 
-* Thread-safe memory access
-* Atomic file saving
-* Corruption protection
-* Automatic recovery handling
-
----
-
-# Computer Vision
-
-## Camera Analysis
-
-Uses:
-
-* OpenCV
-* MediaPipe
-* LLaVA Vision Model
-
-Capabilities:
-
-* Face detection
-* Hand detection
-* Face tracking
-* Camera scene analysis
-* Real-time vision processing
+- No always-on camera loop. The camera opens only when you press **Look**.
+- No always-on microphone loop. Voice runs only when you press **Mic**.
+- Heavy libraries (opencv, pyautogui, easyocr, pycaw, speech) load on first use.
+- Speech output is off by default.
+- No model SDK, no `mediapipe`, no `easyocr`, no `customtkinter`.
+- Chat replies stream, so you see the answer as it is written.
 
 ---
 
-## Smart Eye Tracking
+## Install
 
-Animated AI eyes follow detected faces.
-
-Features:
-
-* Real-time face tracking
-* Eye movement simulation
-* Idle animations
-* Speaking animations
-
----
-
-## Screen Reading
-
-Reads text visible on the screen using OCR.
-
-Powered by:
-
-* Tesseract OCR
-* PyAutoGUI
-
-Capabilities:
-
-* Read screen text
-* Extract visible information
-* Assist with desktop workflows
-
----
-
-# Desktop Automation
-
-## Application Control
-
-Open applications using natural language.
-
-Examples:
-
-```text
-open chrome
-launch spotify
-start roblox
-open calculator
-```
-
-Supports:
-
-* Traditional Windows applications
-* Start Menu shortcuts
-* Store applications
-* Custom installed software
-
----
-
-## Application Closing
-
-Close running programs intelligently.
-
-Examples:
-
-```text
-close chrome
-exit spotify
-close discord
-```
-
----
-
-## Website Control
-
-Open websites directly.
-
-Examples:
-
-```text
-open youtube
-open github
-open gmail
-```
-
----
-
-## Google Search
-
-Examples:
-
-```text
-search google for python tutorials
-google latest ai news
-```
-
----
-
-## YouTube Search
-
-Examples:
-
-```text
-search youtube for coding tutorials
-find minecraft videos
-```
-
----
-
-# System Controls
-
-## Audio Control
-
-Supports:
-
-* Set volume
-* Increase volume
-* Decrease volume
-* Mute
-* Unmute
-
----
-
-## Brightness Control
-
-Examples:
-
-```text
-brightness 80
-set brightness 50
-```
-
----
-
-## Media Controls
-
-Supports:
-
-* Play/Pause
-* Next Track
-* Previous Track
-
-Works with most media players.
-
----
-
-## Power Controls
-
-Supports:
-
-* Shutdown PC
-* Restart PC
-* Lock Computer
-
----
-
-# Mouse Automation
-
-Supports:
-
-* Mouse movement
-* Mouse clicking
-* Screen interaction
-
-Examples:
-
-```text
-move mouse
-click mouse
-```
-
----
-
-# Keyboard Automation
-
-Supports:
-
-* Key presses
-* Automatic typing
-* Shortcut execution
-
-Examples:
-
-```text
-press enter
-type hello world
-```
-
----
-
-# Clipboard Access
-
-Read clipboard contents directly.
-
-Example:
-
-```text
-what is in my clipboard
-```
-
----
-
-# Notes System
-
-Save personal notes.
-
-Stored locally in:
-
-```text
-notes.txt
-```
-
----
-
-# File Search
-
-Search local files from natural language requests.
-
-Examples:
-
-```text
-find report
-search files for homework
-```
-
----
-
-# Document Reading
-
-## PDF Reader
-
-Powered by:
-
-* pypdf
-
-Capabilities:
-
-* Read PDF text
-* Extract content
-* Summarize documents
-
----
-
-## DOCX Reader
-
-Powered by:
-
-* python-docx
-
-Capabilities:
-
-* Read Word documents
-* Extract text
-* Process content
-
----
-
-# Website Summarization
-
-The assistant can:
-
-* Download webpage content
-* Extract text
-* Generate summaries using Ollama
-
----
-
-# User Interface
-
-Built with:
-
-* CustomTkinter
-* Tkinter
-
-Features:
-
-* Animated AI face
-* Eye tracking
-* Speaking animation
-* Chat interface
-* Voice controls
-* Camera toggle
-* System tray integration
-
----
-
-# System Tray Support
-
-The assistant can run in the background.
-
-Features:
-
-* Hide to system tray
-* Restore from tray
-* Toggle camera from tray
-* Quit safely from tray menu
-
----
-
-# Stability Improvements
-
-Implemented fixes include:
-
-* Atomic memory saving
-* Thread-safe memory operations
-* Camera frame locking
-* Resource cleanup
-* Camera shutdown handling
-* Vision exception handling
-* Improved application launching
-* Background worker threads
-* Safe TTS queue processing
-
----
-
-# Technology Stack
-
-## Artificial Intelligence
-
-* Ollama
-* Gemma 3 4B
-* LLaVA 7B
-
-## GUI
-
-* CustomTkinter
-* Tkinter
-
-## Computer Vision
-
-* OpenCV
-* MediaPipe
-
-## OCR
-
-* Tesseract OCR
-
-## Voice
-
-* SpeechRecognition
-* Windows SAPI
-* Pyttsx3
-
-## Automation
-
-* PyAutoGUI
-* Keyboard
-* Pyperclip
-* Psutil
-
----
-
-# Requirements
-
-Python 3.11+ recommended.
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
----
-
-# Ollama Models
-
-Required models:
-
-```bash
-ollama pull gemma3:4b
-```
-
-```bash
-ollama pull llava:7b
-```
-
----
-
-# Installation
-
-Clone repository:
-
-```bash
-git clone https://github.com/Samedh-Bhargava/AI-Assistant.git
-```
-
-Move into project:
-
-```bash
-cd AI-Assistant
-```
-
-Create virtual environment:
+Python 3.10 or newer.
 
 ```bash
 python -m venv .venv
-```
-
-Activate environment:
-
-### Windows
-
-```bash
-.venv\Scripts\activate
-```
-
-### Linux
-
-```bash
-source .venv/bin/activate
-```
-
-Install requirements:
-
-```bash
+.venv\Scripts\activate        # Windows
+source .venv/bin/activate     # Linux or macOS
 pip install -r requirements.txt
 ```
 
----
+## NVIDIA NIM setup
 
-# Running
+1. Make an API key at <https://build.nvidia.com/settings>.
+2. Save the key as an environment variable:
+
+   ```bash
+   setx NVIDIA_API_KEY "nvapi-..."
+   ```
+
+   You can also paste the key into the **API key** box in the window. The app
+   saves it in its own settings file with user-only permissions.
+
+The default model is `meta/llama-3.1-8b-instruct`. Press **Load models** to get
+the list of models your key can use, and pick one. The Look button uses
+`nim_vision_model`, which defaults to `meta/llama-3.2-11b-vision-instruct`.
+Change it in `settings.json` if you prefer another vision model.
+
+## Ollama setup
+
+1. Install Ollama from <https://ollama.com>.
+2. Pull a model:
+
+   ```bash
+   ollama pull gemma3:4b
+   ollama pull llava:7b
+   ```
+
+3. The Look button uses `ollama_vision_model` from `settings.json`. It defaults
+   to `llava:7b`; change it if your local vision model has another name.
+
+Ollama answers at `http://127.0.0.1:11434` by default. Change it with the
+`ollama_host` value in `settings.json`.
+
+## Run
 
 ```bash
 python assistant.py
 ```
 
----
+## Switch provider
 
-# Building EXE
+The switch in the top right moves between **NVIDIA NIM** and **Ollama**. The
+choice is saved. The status text under the title shows whether the provider
+answers.
 
-Example:
-
-```bash
-pyinstaller --noconfirm --onefile --windowed assistant.py
-```
-
----
-
-# Platform Support
-
-Tested:
-
-* Windows 10
-* Windows 11
-
-Supported:
-
-* Linux
-
----
-
-# Repository Structure
+## Where files are kept
 
 ```text
-AI-Assistant/
-│
-├── assistant.py
-├── requirements.txt
-├── README.md
-├── memory.json
-├── notes.txt
-├── .gitignore
-└── assets/
+Windows  %LOCALAPPDATA%\AIAssistant\
+Linux    ~/.config/AIAssistant/
+macOS    ~/Library/Application Support/AIAssistant/
 ```
 
----
+The folder holds `settings.json`, `memory.json`, `notes.txt` and screenshots.
 
-# .gitignore
+## Commands
 
-Recommended:
+Talk in normal language, or use these directly:
 
-```gitignore
-.venv/
-venv/
-env/
-
-__pycache__/
-*.pyc
-*.pyo
-
-build/
-dist/
-
-*.spec
-
-memory.json
-notes.txt
-
-screen.png
-screenshot.png
-camera_view.jpg
-
-.idea/
-.vscode/
-
-*.log
+```text
+open chrome
+close spotify
+open youtube
+search youtube for lo-fi music
+mute / unmute / volume 40
+brightness 70
+screenshot
+time / date / battery / system status
+lock
+2 + 2 * 5
 ```
 
----
+The model decides when to use a tool. Simple commands skip the model and run
+at once.
 
-# Disclaimer
+## Notes
 
-This project performs local automation and system control operations.
-
-Users should review commands carefully before enabling automation features that interact with the operating system.
-
----
-
-# Author
-
-**Samedh Bhargava**
-
-GitHub Repository:
-
-https://github.com/Samedh-Bhargava/AI-Assistant
+- Volume, brightness, power and speech controls need Windows.
+- `read_screen` needs the optional `easyocr` package. It is large, so it is not
+  in `requirements.txt`.
+- `pycaw` needs `comtypes`, both listed for Windows.

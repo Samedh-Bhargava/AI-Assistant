@@ -21,7 +21,8 @@ dist/
 # Logs
 *.log
 
-# Assistant data
+# Assistant data (settings.json holds the local API key)
+settings.json
 memory.json
 notes.txt
 
