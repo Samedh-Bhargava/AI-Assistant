@@ -49,8 +49,16 @@ SIMPLE = {
 }
 
 
-def fast_route(text: str) -> tuple[str, str] | None:
+def fast_route(text: str, custom: dict | None = None) -> tuple[str, str] | None:
     lower = (text or "").lower().strip().rstrip("?.!")
+
+    if custom:
+        phrase = lower.removeprefix("run ").strip()
+        spec = custom.get(lower) or custom.get(phrase)
+        if spec:
+            name, _, param = str(spec).partition(":")
+            if name.strip():
+                return name.strip(), param.strip()
 
     for site, url in SITES.items():
         if lower in (site, f"open {site}"):

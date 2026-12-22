@@ -50,6 +50,11 @@ DEFAULTS = {
     "speak_replies": False,
     "temperature": 0.4,
     "max_tokens": 400,
+    "confirm_actions": True,
+    "auto_fallback": True,
+    "custom_commands": {},
+    "screenshot_hotkey": "ctrl+alt+s",
+    "selection_hotkey": "ctrl+alt+a",
 }
 
 
@@ -80,6 +85,8 @@ def load_settings() -> dict:
 
     if data.get("provider") not in ("nim", "ollama"):
         data["provider"] = "nim"
+    if not isinstance(data.get("custom_commands"), dict):
+        data["custom_commands"] = {}
     return data
 
 

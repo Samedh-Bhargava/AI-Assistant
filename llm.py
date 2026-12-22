@@ -42,6 +42,7 @@ def _nim_chat(
     temperature: float,
     max_tokens: int,
     timeout: int,
+    stop: Callable[[], bool] | None = None,
 ) -> str:
     key = config.api_key(settings)
     if not key:
@@ -80,6 +81,8 @@ def _nim_chat(
 
         parts: list[str] = []
         for line in response.iter_lines(decode_unicode=True):
+            if stop is not None and stop():
+                break
             if not line or not line.startswith("data:"):
                 continue
             chunk = line[5:].strip()
@@ -123,6 +126,7 @@ def _ollama_chat(
     temperature: float,
     max_tokens: int,
     timeout: int,
+    stop: Callable[[], bool] | None = None,
 ) -> str:
     url = config.ollama_url(settings) + "/api/chat"
     payload = {
@@ -148,6 +152,8 @@ def _ollama_chat(
 
         parts: list[str] = []
         for line in response.iter_lines(decode_unicode=True):
+            if stop is not None and stop():
+                break
             if not line:
                 continue
             try:
@@ -161,6 +167,32 @@ def _ollama_chat(
             if event.get("done"):
                 break
         return "".join(parts).strip()
+
+
+class StreamGuard:
+    """Keeps the first streamed characters back, so a tool call stays hidden."""
+
+    def __init__(self, put: Callable[[tuple], None]):
+        self.put = put
+        self.buffer: list[str] = []
+        self.shown = False
+
+    def reset(self) -> None:
+        self.buffer = []
+        self.shown = False
+
+    def __call__(self, piece: str) -> None:
+        if self.shown:
+            self.put(("delta", piece))
+            return
+
+        self.buffer.append(piece)
+        prefix = "".join(self.buffer).lstrip().lower()
+        if prefix.startswith("tool:") or (len(prefix) < 5 and "tool:".startswith(prefix)):
+            return
+
+        self.shown = True
+        self.put(("delta", "".join(self.buffer)))
 
 
 class Client:
@@ -180,13 +212,14 @@ class Client:
         temperature: float | None = None,
         max_tokens: int | None = None,
         timeout: int = 120,
+        stop: Callable[[], bool] | None = None,
     ) -> str:
         temperature = float(self.settings.get("temperature", 0.4)) if temperature is None else temperature
         max_tokens = int(self.settings.get("max_tokens", 400)) if max_tokens is None else max_tokens
 
         if self.provider == "ollama":
-            return _ollama_chat(self.settings, messages, on_delta, temperature, max_tokens, timeout)
-        return _nim_chat(self.settings, messages, on_delta, temperature, max_tokens, timeout)
+            return _ollama_chat(self.settings, messages, on_delta, temperature, max_tokens, timeout, stop)
+        return _nim_chat(self.settings, messages, on_delta, temperature, max_tokens, timeout, stop)
 
     def vision(self, image_bytes: bytes, prompt: str, timeout: int = 120) -> str:
         image = base64.b64encode(image_bytes).decode("ascii")

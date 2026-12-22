@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import queue
 import threading
+import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 import config
 import llm
@@ -122,6 +123,8 @@ class AssistantApp:
         self.models: list[str] = []
         self._streaming = False
         self._stream_start = "end"
+        self._cancel = threading.Event()
+        self._hotkeys: list = []
 
         root.title("AI Assistant")
         root.geometry("880x660")
@@ -155,6 +158,7 @@ class AssistantApp:
         self._apply_provider()
         self._poll_queue()
         self.root.after(400, self._check_provider)
+        self._start_hotkeys()
 
     # ------------------------------------------------------------------ ui
 
@@ -227,8 +231,15 @@ class AssistantApp:
         self.chat.tag_configure("note", foreground=MUTED, font=FONT_SMALL, lmargin1=2)
         self.chat.tag_configure("error", foreground=ERROR, lmargin1=2)
 
-        self._add_message("Assistant", "Ready. Ask me something, or tell me to open an app.",
-                          "note", "note")
+        hotkeys = []
+        if self.settings.get("screenshot_hotkey"):
+            hotkeys.append(f"{self.settings['screenshot_hotkey']} reads the screen")
+        if self.settings.get("selection_hotkey"):
+            hotkeys.append(f"{self.settings['selection_hotkey']} sends selected text")
+        intro = "Ready. Ask me something, or tell me to open an app."
+        if hotkeys:
+            intro += "\nHotkeys: " + " | ".join(hotkeys)
+        self._add_message("Assistant", intro, "note", "note")
 
     def _build_input(self) -> None:
         row = tk.Frame(self.root, bg=BG)
@@ -245,12 +256,15 @@ class AssistantApp:
 
         FlatButton(row, "Send", self.send, bg=ACCENT, fg="#0b0d12", width=6).pack(
             side="left", padx=(8, 0))
-        self.mic_button = FlatButton(row, "Mic", self.listen)
-        self.mic_button.pack(side="left", padx=(8, 0))
-        FlatButton(row, "Look", self.look).pack(side="left", padx=(8, 0))
+        FlatButton(row, "Stop", self.stop, width=5).pack(side="left", padx=(8, 0))
 
         bar = tk.Frame(self.root, bg=BG)
         bar.pack(fill="x", padx=24, pady=(0, 12))
+
+        FlatButton(bar, "Mic", self.listen).pack(side="left")
+        FlatButton(bar, "Look", self.look).pack(side="left", padx=(8, 0))
+        FlatButton(bar, "Screen", self.ask_about_screen).pack(side="left", padx=(8, 0))
+        FlatButton(bar, "Commands", self.open_commands).pack(side="left", padx=(8, 12))
 
         self.speak_var = tk.BooleanVar(value=bool(self.settings.get("speak_replies")))
         tk.Checkbutton(
@@ -380,6 +394,7 @@ class AssistantApp:
             return
         self.input.delete(0, "end")
         self._add_message("You", text, "you", "you_head")
+        self._cancel.clear()
         self.busy = True
         self._set_status("Thinking...")
         threading.Thread(target=self._worker, args=(text,), daemon=True).start()
@@ -393,11 +408,10 @@ class AssistantApp:
                 self.queue.put(("done", learned))
                 return
 
-            route = fast_route(text)
+            route = fast_route(text, self.settings.get("custom_commands"))
             if route:
                 name, param = route
-                self.queue.put(("status", f"Running {name.replace('_', ' ')}..."))
-                result = tools.run_tool(name, param)
+                result = self._run_tool(name, param)
                 self.memory.add("user", text)
                 self.memory.add("assistant", result)
                 self.queue.put(("done", result))
@@ -410,24 +424,13 @@ class AssistantApp:
             self.queue.put(("error", f"Something failed: {exc}"))
 
     def _model_turn(self, text: str) -> None:
-        client = llm.Client(self.settings)
         messages = self._messages(text)
+        guard = llm.StreamGuard(self.queue.put)
+        reply = self._chat(messages, guard, guard)
 
-        # Hold back the first characters so a tool call never shows on screen.
-        state = {"buffer": [], "shown": False}
-
-        def on_delta(piece: str) -> None:
-            if state["shown"]:
-                self.queue.put(("delta", piece))
-                return
-            state["buffer"].append(piece)
-            prefix = "".join(state["buffer"]).lstrip().lower()
-            if prefix.startswith("tool:") or (len(prefix) < 5 and "tool:".startswith(prefix)):
-                return
-            state["shown"] = True
-            self.queue.put(("delta", "".join(state["buffer"])))
-
-        reply = client.chat(messages, on_delta=on_delta)
+        if self._cancel.is_set():
+            self.queue.put(("stopped", None))
+            return
 
         call = tools.parse_tool_call(reply)
         if not call:
@@ -437,9 +440,13 @@ class AssistantApp:
             return
 
         self.queue.put(("clear", None))
+        guard.reset()
         name, param = call
-        self.queue.put(("status", f"Running {name.replace('_', ' ')}..."))
-        result = tools.run_tool(name, param)
+        result = self._run_tool(name, param)
+
+        if self._cancel.is_set():
+            self.queue.put(("stopped", None))
+            return
 
         follow_up = messages + [
             {"role": "assistant", "content": reply},
@@ -450,11 +457,15 @@ class AssistantApp:
         ]
         final = result
         try:
-            streamed = client.chat(follow_up, on_delta=lambda piece: self.queue.put(("delta", piece)))
+            streamed = self._chat(follow_up, guard, guard)
             if streamed:
                 final = streamed
         except llm.LLMError:
             self.queue.put(("delta", result))
+
+        if self._cancel.is_set():
+            self.queue.put(("stopped", None))
+            return
 
         self.memory.add("user", text)
         self.memory.add("assistant", final)
@@ -468,6 +479,192 @@ class AssistantApp:
         return [{"role": "system", "content": system}] + self.memory.recent() + [
             {"role": "user", "content": text}
         ]
+
+    # -------------------------------------------------------------- actions
+
+    def stop(self) -> None:
+        if self.busy:
+            self._cancel.set()
+            self._set_status("Stopping...", ORANGE)
+
+    def _run_tool(self, name: str, param: str) -> str:
+        risky = name in ("shutdown_pc", "restart_pc", "close_application")
+        if risky and not self._confirm(name, param):
+            return f"Cancelled the {name.replace('_', ' ')} action."
+
+        self.queue.put(("status", f"Running {name.replace('_', ' ')}..."))
+        return tools.run_tool(name, param)
+
+    def _confirm(self, name: str, param: str) -> bool:
+        if not self.settings.get("confirm_actions", True):
+            return True
+
+        if name == "close_application":
+            question = f"Close {param}? Unsaved work may be lost."
+        elif name == "restart_pc":
+            question = "Restart the PC now?"
+        else:
+            question = "Shut down the PC now?"
+
+        answer = {"value": False}
+        answered = threading.Event()
+        self.queue.put(("confirm", (question, answered, answer)))
+        answered.wait(timeout=90)
+        return bool(answer["value"])
+
+    def _chat(self, messages: list, on_delta, guard=None) -> str:
+        client = llm.Client(self.settings)
+        try:
+            return client.chat(messages, on_delta=on_delta, stop=self._cancel.is_set)
+        except llm.LLMError as exc:
+            can_fallback = (
+                client.provider == "nim"
+                and self.settings.get("auto_fallback", True)
+                and not (guard is not None and guard.shown)
+            )
+            if not can_fallback:
+                raise
+
+            fallback = llm.Client(dict(self.settings, provider="ollama"))
+            try:
+                fallback.check()
+            except llm.LLMError:
+                raise exc
+
+            self.queue.put(("note", f"NVIDIA NIM failed: {exc}"))
+            self.queue.put(("status", "Using Ollama instead..."))
+            if guard is not None:
+                guard.reset()
+            return fallback.chat(messages, on_delta=on_delta, stop=self._cancel.is_set)
+
+    def _vision(self, image: bytes, prompt: str) -> str:
+        client = llm.Client(self.settings)
+        try:
+            return client.vision(image, prompt)
+        except llm.LLMError as exc:
+            if client.provider != "nim" or not self.settings.get("auto_fallback", True):
+                raise
+
+            fallback = llm.Client(dict(self.settings, provider="ollama"))
+            try:
+                fallback.check()
+            except llm.LLMError:
+                raise exc
+
+            self.queue.put(("note", f"NVIDIA NIM vision failed: {exc}"))
+            return fallback.vision(image, prompt)
+
+    def ask_about_screen(self) -> None:
+        if self.busy:
+            return
+        self.busy = True
+        self._cancel.clear()
+        self._add_message("You", "[screen]", "you", "you_head")
+        self._set_status("Reading the screen...", ACCENT_SOFT)
+        threading.Thread(target=self._screen_worker, daemon=True).start()
+
+    def _screen_worker(self) -> None:
+        try:
+            frame = tools.capture_screen()
+            if frame is None:
+                self.queue.put(("error", "I could not capture the screen."))
+                return
+            reply = self._vision(
+                frame,
+                "This is a screenshot of my computer screen. Describe what is open "
+                "and offer one short useful next step.",
+            )
+            self.memory.add("user", "[screen shared]")
+            self.memory.add("assistant", reply)
+            self.queue.put(("done", reply))
+        except Exception as exc:
+            self.queue.put(("error", f"Screen help failed: {exc}"))
+
+    # ------------------------------------------------------------- hotkeys
+
+    def _start_hotkeys(self) -> None:
+        screen_key = str(self.settings.get("screenshot_hotkey", "")).strip()
+        select_key = str(self.settings.get("selection_hotkey", "")).strip()
+        if not (screen_key or select_key):
+            return
+        threading.Thread(
+            target=self._hotkey_worker, args=(screen_key, select_key), daemon=True,
+        ).start()
+
+    def _hotkey_worker(self, screen_key: str, select_key: str) -> None:
+        try:
+            import keyboard
+        except ImportError:
+            self.queue.put(("status_error", "Hotkeys need the keyboard package."))
+            return
+
+        try:
+            if screen_key:
+                self._hotkeys.append(
+                    keyboard.add_hotkey(screen_key, lambda: self.queue.put(("screen", None))))
+            if select_key:
+                self._hotkeys.append(
+                    keyboard.add_hotkey(select_key, lambda: self.queue.put(("selection", None))))
+        except Exception as exc:
+            self.queue.put(("status_error", f"Hotkey setup failed: {exc}"))
+
+    def _grab_selection(self) -> None:
+        try:
+            import keyboard
+            import pyperclip
+
+            previous = pyperclip.paste()
+            keyboard.send("ctrl+c")
+            time.sleep(0.2)
+            selected = pyperclip.paste().strip()
+            pyperclip.copy(previous)
+
+            if selected and selected != previous:
+                self.queue.put(("selection_text", selected))
+            else:
+                self.queue.put(("status", "Select some text first."))
+        except Exception as exc:
+            self.queue.put(("status_error", f"Could not read the selection: {exc}"))
+
+    # ------------------------------------------------------------ commands
+
+    def open_commands(self) -> None:
+        window = tk.Toplevel(self.root)
+        window.title("Custom commands")
+        window.configure(bg=BG)
+        window.geometry("560x380")
+        window.transient(self.root)
+
+        tk.Label(window, text="One command per line: phrase => tool: value",
+                 bg=BG, fg=MUTED, font=FONT_SMALL).pack(anchor="w", padx=16, pady=(14, 2))
+        tk.Label(window, text="Example:   open work => open_application: code",
+                 bg=BG, fg=MUTED, font=FONT_SMALL).pack(anchor="w", padx=16)
+
+        box = tk.Text(window, bg=PANEL, fg=TEXT, insertbackground=TEXT, relief="flat",
+                      font=FONT_CHAT, padx=12, pady=10, wrap="word")
+        box.pack(fill="both", expand=True, padx=16, pady=12)
+        box.insert("1.0", "\n".join(
+            f"{phrase} => {spec}" for phrase, spec in self.settings["custom_commands"].items()
+        ))
+
+        def save() -> None:
+            commands = {}
+            for line in box.get("1.0", "end").splitlines():
+                if "=>" not in line:
+                    continue
+                phrase, spec = line.split("=>", 1)
+                phrase, spec = phrase.strip().lower(), spec.strip()
+                if phrase and spec.split(":", 1)[0].strip() in tools.TOOL_NAMES:
+                    commands[phrase] = spec
+            self.settings["custom_commands"] = commands
+            config.save_settings(self.settings)
+            self._set_status(f"{len(commands)} custom commands saved")
+            window.destroy()
+
+        buttons = tk.Frame(window, bg=BG)
+        buttons.pack(fill="x", padx=16, pady=(0, 14))
+        FlatButton(buttons, "Save commands", save, bg=ACCENT, fg="#0b0d12").pack(side="right")
+        FlatButton(buttons, "Close", window.destroy).pack(side="right", padx=(0, 8))
 
     # ------------------------------------------------------------- events
 
@@ -496,6 +693,26 @@ class AssistantApp:
                 elif kind == "models":
                     self._apply_models(payload)
                 elif kind == "voice":
+                    self._use_voice_text(payload)
+                elif kind == "confirm":
+                    question, answered, answer = payload
+                    try:
+                        answer["value"] = messagebox.askyesno(
+                            "Please confirm", question, parent=self.root)
+                    finally:
+                        answered.set()
+                elif kind == "note":
+                    self._add_message("Note", payload, "note", "note")
+                elif kind == "stopped":
+                    self._end_message()
+                    self._add_message("Assistant", "Stopped.", "note", "note")
+                    self.busy = False
+                    self._set_status("Stopped", ORANGE)
+                elif kind == "screen":
+                    self.ask_about_screen()
+                elif kind == "selection":
+                    threading.Thread(target=self._grab_selection, daemon=True).start()
+                elif kind == "selection_text":
                     self._use_voice_text(payload)
         except queue.Empty:
             pass
@@ -566,6 +783,7 @@ class AssistantApp:
         if self.busy:
             return
         self.busy = True
+        self._cancel.clear()
         self._set_status("Looking through the camera...", ACCENT_SOFT)
         threading.Thread(target=self._look_worker, daemon=True).start()
 
@@ -575,7 +793,7 @@ class AssistantApp:
             if frame is None:
                 self.queue.put(("error", "No camera frame. Check the camera and opencv-python."))
                 return
-            reply = llm.Client(self.settings).vision(frame, "Describe this image in two short sentences.")
+            reply = self._vision(frame, "Describe this image in two short sentences.")
             self.queue.put(("done", reply))
         except Exception as exc:
             self.queue.put(("error", f"Camera failed: {exc}"))
@@ -583,6 +801,15 @@ class AssistantApp:
     # --------------------------------------------------------------- close
 
     def _on_close(self) -> None:
+        self._cancel.set()
+        try:
+            if self._hotkeys:
+                import keyboard
+
+                for handle in self._hotkeys:
+                    keyboard.remove_hotkey(handle)
+        except Exception:
+            pass
         try:
             config.save_settings(self.settings)
         except OSError:

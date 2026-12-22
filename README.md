@@ -88,6 +88,46 @@ The switch in the top right moves between **NVIDIA NIM** and **Ollama**. The
 choice is saved. The status text under the title shows whether the provider
 answers.
 
+If NVIDIA NIM fails before it sends any text, the app tries Ollama and says so
+in the chat. Turn this off with `"auto_fallback": false` in `settings.json`.
+
+## Features of the window
+
+| Control | What it does |
+| --- | --- |
+| Send | Asks the assistant |
+| Stop | Stops a reply that is still running |
+| Mic | Listens once and sends what you say |
+| Look | Sends one camera picture to the vision model |
+| Screen | Sends one screen picture to the vision model |
+| Commands | Saves your own commands |
+| Speak replies | Reads answers out loud (off by default) |
+
+**Keyboard keys**
+
+- `Ctrl+Alt+S` sends the screen to the vision model.
+- `Ctrl+Alt+A` sends the text you selected in any app.
+
+Change the keys with `screenshot_hotkey` and `selection_hotkey` in
+`settings.json`. Set a key to an empty string to turn it off.
+
+**Safety prompt**
+
+The app asks before it shuts down the PC, restarts it, or closes an app. Turn
+this off with `"confirm_actions": false`.
+
+**Your own commands**
+
+Press **Commands** and write one line per command:
+
+```text
+open work => open_application: code
+take a break => open_website: youtube.com
+```
+
+The phrase on the left runs the tool on the right. Run it by typing the phrase,
+or `run` and the phrase.
+
 ## Where files are kept
 
 ```text

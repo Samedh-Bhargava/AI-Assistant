@@ -90,25 +90,93 @@ def _start_menu_shortcuts() -> list[Path]:
     return [root for root in roots if root.exists()]
 
 
-def _find_shortcut(app_name: str) -> Path | None:
-    query = app_name.lower().replace(" ", "")
-    names: dict[str, Path] = {}
+_APP_CACHE: dict = {"time": 0.0, "apps": {}}
+
+
+def _registry_apps() -> dict[str, Path]:
+    """Apps listed under App Paths in the Windows registry."""
+    apps: dict[str, Path] = {}
+    try:
+        import winreg
+    except ImportError:
+        return apps
+
+    path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            key = winreg.OpenKey(hive, path)
+        except OSError:
+            continue
+        with key:
+            index = 0
+            while True:
+                try:
+                    sub_name = winreg.EnumKey(key, index)
+                except OSError:
+                    break
+                index += 1
+                try:
+                    with winreg.OpenKey(key, sub_name) as sub:
+                        executable, _kind = winreg.QueryValueEx(sub, "")
+                except OSError:
+                    continue
+                if executable and Path(executable).exists():
+                    apps.setdefault(Path(sub_name).stem.lower(), Path(executable))
+    return apps
+
+
+def _installed_apps() -> dict[str, Path]:
+    """Every app we can find, cached for two minutes."""
+    cached = _APP_CACHE["apps"]
+    if cached and time.time() - _APP_CACHE["time"] < 120:
+        return cached
+
+    apps: dict[str, Path] = {}
     for root in _start_menu_shortcuts():
-        for path in root.rglob("*.lnk"):
-            names[path.stem.lower()] = path
+        try:
+            for shortcut in root.rglob("*.lnk"):
+                apps.setdefault(shortcut.stem.lower(), shortcut)
+        except OSError:
+            pass
 
-    if not names:
+    if IS_WINDOWS:
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            aliases = Path(local) / "Microsoft" / "WindowsApps"
+            if aliases.exists():
+                try:
+                    for alias in aliases.glob("*.exe"):
+                        apps.setdefault(alias.stem.lower(), alias)
+                except OSError:
+                    pass
+        apps.update({name: path for name, path in _registry_apps().items() if name not in apps})
+
+    _APP_CACHE.update(time=time.time(), apps=apps)
+    return apps
+
+
+def _find_application(app_name: str) -> Path | None:
+    """Find an installed app by name, with a fuzzy match as a fallback."""
+    query = re.sub(r"[^a-z0-9 ]", "", app_name.lower()).replace(" ", "").strip()
+    if not query:
         return None
-    if query in names:
-        return names[query]
 
-    matches = difflib.get_close_matches(query, list(names), n=1, cutoff=0.6)
-    if matches:
-        return names[matches[0]]
+    for attempt in range(2):
+        if attempt:
+            _APP_CACHE.update(time=0.0, apps={})
+        apps = _installed_apps()
 
-    for name, path in names.items():
-        if query in name:
-            return path
+        if query in apps:
+            return apps[query]
+
+        matches = difflib.get_close_matches(query, list(apps), n=1, cutoff=0.55)
+        if matches:
+            return apps[matches[0]]
+
+        for name, path in apps.items():
+            compact = name.replace(" ", "")
+            if query in compact or (len(compact) > 3 and compact in query):
+                return path
     return None
 
 
@@ -119,10 +187,10 @@ def open_application(app_name: str) -> str:
 
     try:
         if IS_WINDOWS:
-            shortcut = _find_shortcut(app_name)
-            if shortcut:
-                os.startfile(str(shortcut))  # type: ignore[attr-defined]
-                return f"Opened {shortcut.stem}."
+            target = _find_application(app_name)
+            if target:
+                os.startfile(str(target))  # type: ignore[attr-defined]
+                return f"Opened {target.stem}."
             if shutil.which(app_name):
                 subprocess.Popen([app_name], close_fds=True)
                 return f"Opened {app_name}."
@@ -501,6 +569,25 @@ def read_docx(path: str) -> str:
 # --------------------------------------------------------------------------
 # camera
 # --------------------------------------------------------------------------
+
+def capture_screen() -> bytes | None:
+    """Grab the whole screen as JPEG bytes, scaled down for the model."""
+    try:
+        import io
+
+        import pyautogui
+
+        image = pyautogui.screenshot().convert("RGB")
+        if image.width > 1400:
+            height = round(image.height * 1400 / image.width)
+            image = image.resize((1400, height))
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG", quality=80)
+        return buffer.getvalue()
+    except Exception as exc:
+        print("Screen capture failed:", exc)
+        return None
+
 
 def capture_frame() -> bytes | None:
     """Grab one JPEG frame. Returns None when no camera or no opencv."""
